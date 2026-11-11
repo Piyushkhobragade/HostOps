@@ -9,3 +9,4 @@ data:
   NODE_ENV: "production"
   PORT: "3000"
   GEMINI_MODEL: "gemini-2.5-flash"
+  LOG_LEVEL: "info"
