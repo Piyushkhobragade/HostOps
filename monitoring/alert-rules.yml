@@ -1,0 +1,48 @@
+groups:
+  - name: hostops-backend
+    interval: 30s
+    rules:
+      - alert: HostOpsBackendDown
+        expr: up{app="backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HostOps backend target unreachable"
+          description: "Prometheus cannot scrape {{ $labels.pod }} for more than 1 minute."
+
+      - alert: HostOpsHigh5xxRate
+        expr: |
+          (
+            sum(rate(smarthostel_http_requests_total{status=~"5.."}[5m]))
+            /
+            sum(rate(smarthostel_http_requests_total[5m]))
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HostOps 5xx error rate above 5%"
+          description: "Error ratio is {{ $value | printf "%.2f" }} over the last 5 minutes."
+
+      - alert: HostOpsHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(smarthostel_http_request_duration_seconds_bucket[5m]))
+          ) > 1.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "HostOps backend p95 latency > 1.5s"
+          description: "p95 request duration is {{ $value | printf "%.2f" }}s."
+
+      - alert: HostOpsPodCrashLooping
+        expr: rate(kube_pod_container_status_restarts_total{namespace="smart-hostel"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Pod restarts detected in smart-hostel"
+          description: "Pod {{ $labels.pod }} container {{ $labels.container }} is restarting."
