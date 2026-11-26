@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: smart-hostel-config
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "hostops.labels" . | nindent 4 }}
+data:
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  PORT: {{ .Values.service.backend.port | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  GEMINI_MODEL: {{ .Values.config.geminiModel | quote }}
