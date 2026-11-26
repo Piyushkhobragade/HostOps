@@ -1,0 +1,77 @@
+namespace: smart-hostel
+
+replicaCount:
+  backend: 2
+  frontend: 2
+
+image:
+  backend:
+    repository: smarthostel-backend
+    tag: local
+    pullPolicy: IfNotPresent
+  frontend:
+    repository: smarthostel-frontend
+    tag: local
+    pullPolicy: IfNotPresent
+  postgres:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+
+service:
+  backend:
+    port: 3000
+  frontend:
+    port: 80
+  postgres:
+    port: 5432
+
+config:
+  nodeEnv: production
+  logLevel: info
+  geminiModel: gemini-2.5-flash
+
+secrets:
+  databaseUrl: "postgresql://smarthostel:smarthostel_secret@postgres:5432/smarthosteldb"
+  jwtSecret: "change-me-in-production-min-32-chars"
+  geminiApiKey: ""
+
+postgres:
+  user: smarthostel
+  password: smarthostel_secret
+  database: smarthosteldb
+  storageSize: 1Gi
+
+resources:
+  backend:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  frontend:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+  postgres:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+ingress:
+  enabled: true
+  className: nginx
+  host: smarthostel.local
