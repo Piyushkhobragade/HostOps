@@ -480,6 +480,9 @@ SmartHostel/
 │   ├── nginx.conf                ← Reverse proxy + gzip + cache control
 │   └── src/                      ← React SPA
 │
+├── helm/hostops/                 ← Parameterized Helm chart
+├── monitoring/                   ← Prometheus alerts + Grafana dashboard
+├── terraform/                    ← AWS VPC + EC2 + SG IaC
 ├── docker-compose.yml            ← Health-gated service orchestration
 └── setup-aws.sh                  ← One-command AWS EC2 provisioning
 ```
@@ -549,12 +552,12 @@ sudo bash setup-aws.sh
 
 ## &#128506;&#65039; Roadmap
 
-- [ ] Helm chart for parameterized multi-environment deployments
+- [x] Helm chart for parameterized multi-environment deployments (`helm/hostops/`)
 - [ ] ArgoCD GitOps for declarative continuous delivery
-- [ ] Grafana dashboards consuming Prometheus metrics
+- [x] Grafana dashboards and Prometheus alert rules (`monitoring/`)
 - [ ] Trivy container image scanning in CI pipeline
 - [ ] PostgreSQL HA with PgBouncer connection pooling
-- [ ] Terraform IaC for AWS infrastructure provisioning
+- [x] Terraform IaC for AWS infrastructure provisioning (`terraform/`)
 - [ ] Istio service mesh for mTLS inter-service communication
 
 ---
