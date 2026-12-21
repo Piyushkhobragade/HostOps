@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 
@@ -36,7 +37,7 @@ export const verifyToken = (req: AuthRequest, res: Response, next: NextFunction)
         // Verify token
         const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET || 'your-secret-key-change-in-production'
+            env.JWT_SECRET
         ) as { id: string; username: string; role: string };
 
         // Attach user info to request

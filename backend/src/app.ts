@@ -2,7 +2,7 @@ import express from 'express';
 import { register } from "./monitoring/prometheus";
 import { prometheusMiddleware } from "./middleware/prometheus.middleware";
 import cors from 'cors';
-import dotenv from 'dotenv';
+import prisma from './lib/prisma';
 import authRoutes from './routes/auth.routes';
 import residentRoutes from './routes/resident.routes';
 import roomRoutes from './routes/room.routes';
@@ -83,12 +83,15 @@ app.use('/api/twin', verifyToken, digitaltwinRoutes);
 app.use('/api/dashboard', verifyToken, dashboardRoutes);
 // Global Error Handler (must be the last middleware)
 app.use(errorHandler);
+let server: import('http').Server | undefined;
+let closing = false;
 const startServer = async () => {
     try {
         await initializeDatabase();
         await bootstrapApplication();
 
-        app.listen(PORT, () => {
+        if (closing) return;
+        server = app.listen(PORT, () => {
             logger.info(`Server is running on port ${PORT}`);
         });
     } catch (err) {
@@ -97,17 +100,27 @@ const startServer = async () => {
     }
 };
 
-// Graceful shutdown — stop scheduler before process exits
-process.on('SIGTERM', () => {
-    logger.info('SIGTERM received. Stopping scheduler...');
-    stopScheduler();
-    process.exit(0);
-});
+async function shutdown() {
+    if (closing) return;
+    closing = true;
+    const deadline = setTimeout(() => process.exit(1), 10000);
+    deadline.unref();
+    try {
+        stopScheduler();
+        const listener = server;
+        if (listener) {
+            await new Promise<void>((resolve, reject) => {
+                listener.close(err => err ? reject(err) : resolve());
+            });
+        }
+        await prisma.$disconnect();
+        process.exit(0);
+    } catch (err) {
+        logger.error({ err }, 'Shutdown failed');
+        process.exit(1);
+    }
+}
 
-process.on('SIGINT', () => {
-    logger.info('SIGINT received. Stopping scheduler...');
-    stopScheduler();
-    process.exit(0);
-});
-
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 startServer();

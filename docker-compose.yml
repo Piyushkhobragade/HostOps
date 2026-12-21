@@ -5,10 +5,8 @@ services:
     container_name: smarthostel-postgres
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-smarthostel}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-smarthostel_secret}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-smarthosteldb}
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -29,11 +27,11 @@ services:
     image: smarthostel-backend:local
     container_name: smarthostel-backend
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-smarthostel}:${POSTGRES_PASSWORD:-smarthostel_secret}@postgres:5432/${POSTGRES_DB:-smarthosteldb}
-      JWT_SECRET: ${JWT_SECRET:-smarthostel-default-production-jwt-secret-key-12345}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-smarthostel}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-smarthosteldb}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       NODE_ENV: ${NODE_ENV:-production}
-      PORT: ${PORT:-3000}
-      GEMINI_API_KEY: ${GEMINI_API_KEY}
+      PORT: "3000"
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
     networks:
       - internal
@@ -43,7 +41,7 @@ services:
 
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "node -e \"require('http').get('http://localhost:3000/', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
+      test: ["CMD-SHELL", "node -e \"require('http').get('http://127.0.0.1:3000/readyz', r => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))\""]
       interval: 15s
       timeout: 10s
       retries: 5

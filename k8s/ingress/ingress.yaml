@@ -5,9 +5,6 @@ metadata:
   name: smart-hostel
   namespace: smart-hostel
 
-  annotations:
-    nginx.ingress.kubernetes.io/rewrite-target: /
-
 spec:
   ingressClassName: nginx
 
@@ -25,12 +22,3 @@ spec:
                 name: frontend
                 port:
                   number: 80
-
-          - path: /api
-            pathType: Prefix
-
-            backend:
-              service:
-                name: backend
-                port:
-                  number: 3000

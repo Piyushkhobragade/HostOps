@@ -1,3 +1,4 @@
+import { env } from '../config/env';
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
 import bcrypt from 'bcryptjs';
@@ -49,7 +50,7 @@ export const login = async (req: Request, res: Response) => {
         }
         const token = jwt.sign(
             tokenPayload,
-            process.env.JWT_SECRET || 'your-secret-key-change-in-production',
+            env.JWT_SECRET,
             { expiresIn: '24h' }
         );
 

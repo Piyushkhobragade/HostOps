@@ -1,6 +1,5 @@
-import { PrismaClient } from "@prisma/client";
-
-export const prisma = new PrismaClient();
+import prisma from '../lib/prisma';
+export { prisma };
 
 export async function initializeDatabase(): Promise<void> {
     console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");

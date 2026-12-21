@@ -1,4 +1,4 @@
-name: Publish & Deploy
+name: Publish container images
 
 on:
   push:
@@ -69,38 +69,3 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,scope=${{ matrix.service }},mode=max
           platforms: linux/amd64
-
-  # ── 3. Auto-Deploy to AWS EC2 ───────────────────────────────────────────────
-  deploy:
-    name: Deploy to AWS EC2
-    runs-on: ubuntu-latest
-    needs: publish          # Only deploy after images are pushed
-    if: github.ref == 'refs/heads/main'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Deploy to AWS via SSH
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host:        ${{ secrets.AWS_HOST }}
-          username:    ${{ secrets.AWS_USER }}
-          key:         ${{ secrets.AWS_SSH_KEY }}
-          timeout:     300s
-          script: |
-            set -e
-            echo "═══════════════════════════════════════════════════"
-            echo "   Auto-deploying SmartHostel from GitHub Actions"
-            echo "═══════════════════════════════════════════════════"
-
-            cd ~/SmartHostel
-
-            # Pull latest code
-            echo "▶ Pulling latest code..."
-            git pull origin main
-
-            # Run the setup/fix script (handles .env, swap, cleanup)
-            echo "▶ Running setup script..."
-            sudo bash setup-aws.sh
-
-            echo "✅ Deployment complete!"
