@@ -316,7 +316,7 @@ async function main() {
 
   // ── 9. Fee Invoices & Payments ────────────────────────────────────────────
   const months = ['June 2026', 'May 2026', 'April 2026'];
-  const feeInvoices: Array<{ id: string; residentId: string; amount: number; dueDate: Date; description: string; status: string; issuedAt: Date; createdAt: Date; updatedAt: Date }> = [];
+  const feeInvoices: Array<{ id: string }> = [];
 
   for (const resident of residents) {
     for (let m = 0; m < months.length; m++) {
