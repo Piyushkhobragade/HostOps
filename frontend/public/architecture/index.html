@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HostOps • Request path</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1050px;background:#070f1b;color:#edf6ff;font:16px system-ui;padding:4vw 5%}
+header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(27px,5vw,48px);margin:5px 0;letter-spacing:-.05em}
+small,output{font:13px monospace;color:#6ce5ce;letter-spacing:.06em}
+button{font:inherit;font-size:14px;color:inherit;border:1px solid #39526b;background:#122337;border-radius:8px;padding:10px;cursor:pointer}
+button[aria-pressed=true]{background:#80edd9;color:#071320}
+canvas{width:100%;display:block;background:radial-gradient(ellipse,#14304b,transparent 71%);touch-action:pan-y;cursor:grab}
+section{border-block:1px solid #294059;padding:18px 0;margin:18px 0}
+p{color:#b4c7db;line-height:1.55;margin:8px 0}input{accent-color:#80edd9;max-width:110px}
+#fault{color:#ffbcaa}footer{justify-content:space-between}strong{font-size:18px}
+</style>
+<header><div><small>HOSTOPS / ARCHITECTURE SIMULATOR</small><h1>Follow a request</h1></div>
+<nav><button id="cluster">Kubernetes</button><button id="local">Compose</button></nav></header>
+<canvas width="1800" height="960" aria-label="Drag to rotate the Nginx, Express and PostgreSQL service map"></canvas>
+<nav><button id="fault">Disconnect database</button><label id="scale">API replicas <input id="count" type="range" min="2" max="10" value="2"> <b id="number">2</b></label><button id="turn">Rotate</button><button id="pause">Pause</button></nav>
+<section aria-live="polite"><output id="status"></output><p id="note"></p></section>
+<small>DELIVERY / MAIN</small>
+<footer><strong>GitHub → Actions → GHCR</strong><span>Terraform · AWS EC2 inactive</span></footer>
+<p>CI checks the application and publishes images. Deployment is separate. All traffic and failures here are simulated.</p>
+<script>
+const el=id=>document.getElementById(id);
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+ctx.scale(2,2);
+let angle=.48, cluster=true, down=false, paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let time=0, last=0, drag;
+const project=(x,y,z=0)=>[450+x*Math.cos(angle)-y*Math.sin(angle),278+.49*(x*Math.sin(angle)+y*Math.cos(angle))-z];
+function line(points,color,width=1,fill=false){
+  ctx.beginPath();
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  ctx.strokeStyle=ctx.fillStyle=color;
+  ctx.lineWidth=width;
+  if(fill)ctx.fill();else ctx.stroke();
+}
+function block(x,y,w,h,color){
+  const ring=z=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>project(x+a*w,y+b*w,z));
+  const top=ring(h),base=ring(0);
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    if(base[i][0]<base[j][0])continue;
+    const face=[base[i],base[j],top[j],top[i]];
+    line(face,color,1,true);
+    line(face,i%2?'#06152599':'#061525cc',1,true);
+    for(let z=8;z<h-4;z+=10)line([base[i],base[j]].map(([a,b])=>[a,b-z]),color+'88',2);
+  }
+  line(top,color,1,true);
+  line([...top,top[0]],'#ffffff99',1);
+}
+function draw(){
+  ctx.clearRect(0,0,900,480);
+  for(let i=-360;i<=360;i+=30)line([project(i,-135),project(i,135)],'#284257');
+  for(let i=-135;i<=135;i+=30)line([project(-360,i),project(360,i)],'#284257');
+  const groups=[[-276,cluster?2:1,'Nginx','80','#61e4cf'],[0,cluster?+el('count').value:1,'Express','3000','#81adff'],[276,1,'Postgres','5432',down?'#ff795f':'#ecb4ff']];
+  const blocks=[];
+  groups.forEach(([x,n,name,port,color])=>{
+    const cols=Math.min(n,3);
+    for(let i=0;i<n;i++){
+      const a=x+(i%cols-(cols-1)/2)*54,b=(Math.floor(i/cols)-(Math.ceil(n/cols)-1)/2)*54;
+      blocks.push([a,b,n===1?40:22,x===0?86:62,color]);
+    }
+  });
+  for(let i=0;i<2;i++){
+    const x=groups[i][0],color=groups[i+1][4];
+    line([project(x,0),project(x+276,0)],color+'77',5);
+    if(!down)for(let d=0;d<276;d+=92){
+      const [a,b]=project(x+(time*.08+d)%276,0);
+      ctx.shadowColor=color;ctx.shadowBlur=14;ctx.fillStyle='white';ctx.fillRect(a-3,b-3,7,7);ctx.shadowBlur=0;
+    }
+  }
+  blocks.sort((a,b)=>project(...a.slice(0,2))[1]-project(...b.slice(0,2))[1]).forEach(b=>block(...b));
+  groups.forEach(([x,n,name,port,color])=>{
+    const [a,b]=project(x,0);
+    ctx.textAlign='center';ctx.font='bold 23px system-ui';
+    ctx.fillStyle='#071320ed';ctx.fillRect(a-92,b-153,184,56);
+    ctx.fillStyle=color;ctx.fillText(name+' ×'+n,a,b-130);
+    ctx.font='19px monospace';ctx.fillText(':'+port,a,b-105);
+  });
+}
+function update(){
+  el('cluster').setAttribute('aria-pressed',cluster);
+  el('local').setAttribute('aria-pressed',!cluster);
+  el('scale').hidden=!cluster;
+  el('number').textContent=el('count').value;
+  el('pause').textContent=paused?'Play':'Pause';
+  el('fault').textContent=down?'Restore database':'Disconnect database';
+  el('status').textContent='API   /healthz 200    •    /readyz '+(down?'503':'200');
+  el('status').style.color=down?'#ff997f':'';
+  el('note').textContent=down?'Express is alive. Its SELECT 1 readiness check fails. Adding API replicas cannot restore the single database.':
+    (cluster?'Ingress routes to Nginx. The API autoscaler targets 70% CPU with 2–10 replicas. The slider previews a replica count.':'Only Nginx publishes a host port. It forwards /api/ to Express, which uses Prisma to reach PostgreSQL.');
+  draw();
+}
+el('cluster').onclick=()=>{cluster=true;update()};
+el('local').onclick=()=>{cluster=false;update()};
+el('count').oninput=update;
+el('fault').onclick=()=>{down=!down;update()};
+el('pause').onclick=()=>{paused=!paused;update()};
+el('turn').onclick=()=>{angle=-angle||.48;draw()};
+canvas.onpointerdown=e=>{drag=[e.clientX,angle];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(drag){angle=Math.max(-.65,Math.min(.65,drag[1]+(e.clientX-drag[0])*.005));draw()}};
+canvas.onlostpointercapture=()=>drag=null;
+function frame(now){
+  if(!paused&&!down){time+=Math.min(50,now-last);draw()}
+  last=now;requestAnimationFrame(frame);
+}
+update();requestAnimationFrame(frame);
+</script></html>

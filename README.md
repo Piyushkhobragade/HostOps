@@ -2,6 +2,10 @@
 
 HostOps manages hostel admissions, rooms, attendance, fees and maintenance. The web client uses React and TypeScript. The API uses Express and Prisma with PostgreSQL.
 
+## Interactive architecture
+
+Open [the standalone simulator](frontend/public/architecture/index.html) locally in a browser or visit /architecture/ on the running frontend. Drag to rotate. Switch from Compose to Kubernetes, disconnect PostgreSQL and increase API replicas to ten. Readiness stays at 503 until the database returns. The simulator uses no live data or cloud resources.
+
 ## Run with Docker Compose
 
 Use Docker Compose v2 with --wait support. From a fresh clone on Linux or macOS, generate local credentials once. Keep them with the database volume. Changing the environment file alone does not rotate an existing database password.

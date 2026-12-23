@@ -78,6 +78,16 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Render architecture simulator in Chrome
+        run: |
+          google-chrome --headless --disable-gpu --no-sandbox --window-size=1080,1200 --screenshot=/tmp/hostops.png --dump-dom "file://$PWD/dist/architecture/index.html" > /tmp/map.html
+          grep -q '/readyz 200' /tmp/map.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hostops-architecture
+          path: /tmp/hostops.png
+          if-no-files-found: error
+
   docker-build:
     name: Docker — Build Validation
     runs-on: ubuntu-latest
