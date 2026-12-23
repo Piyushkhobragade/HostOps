@@ -48,7 +48,7 @@ router.get('/health/ai', async (_req: Request, res: Response) => {
   const [dbResult, aiResult] = await Promise.allSettled([
     prisma.$queryRaw`SELECT 1`.then(() => ({ ok: true })).catch((e: unknown) => ({
       ok: false,
-      error: e instanceof Error ? e.message : String(e),
+      error: 'Database unavailable',
     })),
     aiHealth(),
   ]);

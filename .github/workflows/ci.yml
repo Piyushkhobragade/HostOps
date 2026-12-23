@@ -133,3 +133,14 @@ jobs:
       - name: Stop test stack
         if: always()
         run: docker compose down -v
+
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: hostops-ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm ci && npx prisma generate
+        working-directory: backend
+      - name: Run Kubernetes and PostgreSQL acceptance tests
+        run: bash ci/kind-test.sh

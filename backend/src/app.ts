@@ -39,13 +39,14 @@ const PORT = env.PORT;
 app.use(helmet());
 app.use(pinoHttp({ 
     logger,
+    redact: ["req.headers.authorization", "req.headers.cookie", "res.headers[\u0027set-cookie\u0027]"],
     genReqId: function (req, res) {
         const id = crypto.randomUUID();
         res.setHeader('X-Request-Id', id);
         return id;
     }
 }));
-app.use(generalLimiter);
+app.use('/api', generalLimiter);
 app.use(cors());
 app.use(express.json());
 // Health and Metrics endpoints
