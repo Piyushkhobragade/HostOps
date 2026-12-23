@@ -1,3 +1,4 @@
+import prisma from '../lib/prisma';
 import { env } from '../config/env';
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
@@ -10,6 +11,7 @@ export interface AuthRequest extends Request {
     user?: {
         id: string;
         username: string;
+        sessionVersion?: number;
         role: string;
         residentId?: string; // Populated for STUDENT accounts
     };
@@ -92,4 +94,27 @@ export const requireRole = (roles: string[]) => {
 
         next();
     };
+};
+
+
+// Always reload authorization data so a revoked account cannot keep using old claims.
+export const checkSession = async (req: AuthRequest, res: Response, next: NextFunction) => {
+    const claims = req.user;
+    if (!claims?.id || !Number.isInteger(claims.sessionVersion)) {
+        return res.status(401).json({ error: 'Sign in again' });
+    }
+    const account = await prisma.user.findUnique({
+        where: { id: claims.id },
+        select: { id: true, username: true, sessionVersion: true, mustChangePassword: true,
+                  role: true, residentId: true }
+    });
+    if (!account || account.sessionVersion !== claims.sessionVersion ||
+        account.role !== claims.role || (account.residentId ?? undefined) !== claims.residentId && account.role === 'STUDENT') {
+        return res.status(401).json({ error: 'Sign in again' });
+    }
+    if (account.role === 'STUDENT' && account.mustChangePassword && req.baseUrl !== '/api/auth') {
+        return res.status(403).json({ error: 'Password change required' });
+    }
+    req.user = { ...account, residentId: account.residentId ?? undefined };
+    next();
 };

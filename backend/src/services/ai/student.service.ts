@@ -113,8 +113,8 @@ async function buildStudentContext(residentId: string): Promise<{
     // --- Fees section ---
     if (invoices.length > 0) {
         const pendingInvoices = invoices.filter(i => i.status !== 'PAID');
-        const totalOwed = pendingInvoices.reduce((s, i) => s + i.amount, 0);
-        const totalPaid = invoices.filter(i => i.status === 'PAID').reduce((s, i) => s + i.amount, 0);
+        const totalOwed = pendingInvoices.reduce((s, i) => s + Number(i.amount), 0);
+        const totalPaid = invoices.filter(i => i.status === 'PAID').reduce((s, i) => s + Number(i.amount), 0);
         const nextDue = pendingInvoices.sort((a, b) =>
             new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
         )[0];
@@ -309,7 +309,7 @@ async function buildFeeTemplate(residentId: string): Promise<StudentAIAnswer> {
     }
 
     const pending = invoices.filter(i => i.status !== 'PAID');
-    const totalOwed = pending.reduce((s, i) => s + i.amount, 0);
+    const totalOwed = pending.reduce((s, i) => s + Number(i.amount), 0);
     const nextDue = pending.sort((a, b) =>
         new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()
     )[0];
@@ -330,7 +330,7 @@ async function buildFeeTemplate(residentId: string): Promise<StudentAIAnswer> {
         lines.push('Recent Invoices:');
         for (const inv of invoices.slice(0, 4)) {
             const desc = inv.description || 'Hostel Fee';
-            lines.push(`- ${desc}: ${formatCurrency(inv.amount)} | Due: ${formatDate(inv.dueDate)} | ${inv.status}`);
+            lines.push(`- ${desc}: ${formatCurrency(Number(inv.amount))} | Due: ${formatDate(inv.dueDate)} | ${inv.status}`);
         }
     }
 

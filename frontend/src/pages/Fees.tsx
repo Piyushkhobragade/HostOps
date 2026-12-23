@@ -47,6 +47,7 @@ export default function Fees() {
     const [residents, setResidents] = useState<Resident[]>([])
     const [loading, setLoading] = useState(true)
     const [showInvoiceForm, setShowInvoiceForm] = useState(false)
+    const [requestKey, setRequestKey] = useState('')
     const [showPaymentForm, setShowPaymentForm] = useState(false)
     const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null)
     const [invoiceFormData, setInvoiceFormData] = useState({
@@ -107,6 +108,7 @@ export default function Fees() {
         try {
             await feesAPI.createPayment({
                 invoiceId: selectedInvoice.id,
+                requestKey,
                 amount: parseFloat(paymentFormData.amount),
                 method: paymentFormData.method,
                 reference: paymentFormData.reference || undefined
@@ -142,11 +144,17 @@ export default function Fees() {
     }
 
     const openPaymentModal = (invoice: Invoice) => {
+        // Keep the same key across double submits and network retries.
+        const bytes = crypto.getRandomValues(new Uint8Array(16))
+        bytes[6] = (bytes[6] & 15) | 64
+        bytes[8] = (bytes[8] & 63) | 128
+        const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+        setRequestKey(hex.replace(/(.{8})(.{4})(.{4})(.{4})(.{12})/, '$1-$2-$3-$4-$5'))
         setSelectedInvoice(invoice)
         const totalPaid = invoice.payments.reduce((sum, p) => sum + p.amount, 0)
         const remaining = invoice.amount - totalPaid
         setPaymentFormData({
-            amount: remaining.toString(),
+            amount: remaining.toFixed(2),
             method: 'CASH',
             reference: '',
         })

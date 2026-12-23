@@ -41,6 +41,7 @@ export const login = async (req: Request, res: Response) => {
 
         // Generate JWT token — include residentId for STUDENT accounts
         const tokenPayload: any = {
+            sessionVersion: user.sessionVersion,
             id: user.id,
             username: user.username,
             role: user.role
@@ -122,8 +123,8 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
 
         // Update password and clear mustChangePassword flag
         await prisma.user.update({
-            where: { id: userId },
-            data: { passwordHash: newHash, mustChangePassword: false }
+            where: { id: userId, sessionVersion: user.sessionVersion },
+            data: { sessionVersion: { increment: 1 }, passwordHash: newHash, mustChangePassword: false }
         });
 
         res.json({ message: 'Password changed successfully' });
@@ -189,7 +190,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
         // Update password
         await prisma.user.update({
             where: { id: user.id },
-            data: { passwordHash: newHash }
+            data: { sessionVersion: { increment: 1 }, passwordHash: newHash }
         });
 
         res.json({

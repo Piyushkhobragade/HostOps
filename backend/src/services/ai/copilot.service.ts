@@ -120,7 +120,7 @@ async function getOperationalContext(): Promise<string> {
         ? Math.round((presentToday / todayAttendance.length) * 100)
         : null;
 
-    const totalOverdue = overdueInvoices.reduce((s, i) => s + i.amount, 0);
+    const totalOverdue = overdueInvoices.reduce((s, i) => s + Number(i.amount), 0);
 
     const context = `
 === SMARTHOSTEL X — LIVE OPERATIONAL SNAPSHOT ===
@@ -327,7 +327,7 @@ async function generateDataBriefing(): Promise<string> {
     const absentToday = todayAttendance.filter(a => a.status === 'ABSENT').length;
     const attendanceRate = todayAttendance.length > 0
         ? Math.round((presentToday / todayAttendance.length) * 100) : null;
-    const totalOverdue = overdueInvoices.reduce((s, i) => s + i.amount, 0);
+    const totalOverdue = overdueInvoices.reduce((s, i) => s + Number(i.amount), 0);
     const absentNames = todayAttendance.filter(a => a.status === 'ABSENT').map(a => a.resident.fullName);
 
     const dateStr = now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' });
@@ -368,7 +368,7 @@ async function generateDataBriefing(): Promise<string> {
     lines.push('### 💰 Fees & Collections');
     if (overdueInvoices.length > 0) {
         lines.push(`- 🔴 **${overdueInvoices.length} overdue** invoices — ₹${totalOverdue.toLocaleString('en-IN')} outstanding`);
-        overdueInvoices.slice(0, 3).forEach(i => lines.push(`  - ${i.resident.fullName}: ₹${i.amount.toLocaleString('en-IN')}`));
+        overdueInvoices.slice(0, 3).forEach(i => lines.push(`  - ${i.resident.fullName}: ₹${Number(i.amount).toLocaleString('en-IN')}`));
     } else {
         lines.push('- ✅ No overdue invoices');
     }

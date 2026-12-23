@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import express from 'express';
 import { prometheusMiddleware } from "./middleware/prometheus.middleware";
 import cors from 'cors';
@@ -20,7 +21,7 @@ import intelligenceRoutes from './routes/intelligence.routes';
 import digitaltwinRoutes from './routes/digitaltwin.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import admissionRoutes from './routes/admission.routes';
-import { verifyToken } from './middleware/auth.middleware';
+import { verifyToken, checkSession } from './middleware/auth.middleware';
 import { initializeDatabase } from './startup/database';
 import { bootstrapApplication } from './startup/bootstrap';
 import { stopScheduler } from './startup/bootstrap';
@@ -34,6 +35,11 @@ import healthRoutes from './routes/health.routes';
 import crypto from 'crypto';
 
 const app = express();
+// Preserve numeric API fields while PostgreSQL and Prisma use fixed-point amounts.
+app.set('json replacer', function (this: Record<string, unknown>, key: string, value: unknown) {
+    const raw = this[key];
+    return raw instanceof Prisma.Decimal ? raw.toNumber() : value;
+});
 app.use(prometheusMiddleware);
 const PORT = env.PORT;
 app.use(helmet());
@@ -59,24 +65,25 @@ app.get("/", (_req, res) => {
 app.use('/api/auth/login', authLimiter);
 // Public routes (no authentication required)
 app.use('/api/auth', authRoutes);
-// Protected routes (require authentication + role-based access)
-app.use('/api/admissions', verifyToken, admissionRoutes);
-app.use('/api/residents', verifyToken, residentRoutes);
-app.use('/api/rooms', verifyToken, roomRoutes);
-app.use('/api/attendance', verifyToken, attendanceRoutes);
-app.use('/api/summary', verifyToken, summaryRoutes);
-app.use('/api/visitors', verifyToken, visitorRoutes);
-app.use('/api/fees', verifyToken, feeRoutes);
-app.use('/api/analytics', verifyToken, analyticsRoutes);
-app.use('/api/assets', verifyToken, assetRoutes);
-app.use('/api/maintenance', verifyToken, maintenanceRoutes);
-app.use('/api/mess/subscriptions', verifyToken, messRoutes);
-app.use('/api/student', verifyToken, studentRoutes);
-app.use('/api/knowledge', verifyToken, knowledgeRoutes);
-app.use('/api/copilot', verifyToken, copilotRoutes);
-app.use('/api', verifyToken, intelligenceRoutes);
-app.use('/api/twin', verifyToken, digitaltwinRoutes);
-app.use('/api/dashboard', verifyToken, dashboardRoutes);
+// Verify once per request, before role-specific routers.
+app.use('/api', verifyToken, checkSession);
+app.use('/api/admissions', admissionRoutes);
+app.use('/api/residents', residentRoutes);
+app.use('/api/rooms', roomRoutes);
+app.use('/api/attendance', attendanceRoutes);
+app.use('/api/summary', summaryRoutes);
+app.use('/api/visitors', visitorRoutes);
+app.use('/api/fees', feeRoutes);
+app.use('/api/analytics', analyticsRoutes);
+app.use('/api/assets', assetRoutes);
+app.use('/api/maintenance', maintenanceRoutes);
+app.use('/api/mess/subscriptions', messRoutes);
+app.use('/api/student', studentRoutes);
+app.use('/api/knowledge', knowledgeRoutes);
+app.use('/api/copilot', copilotRoutes);
+app.use('/api', intelligenceRoutes);
+app.use('/api/twin', digitaltwinRoutes);
+app.use('/api/dashboard', dashboardRoutes);
 // Global Error Handler (must be the last middleware)
 app.use(errorHandler);
 let server: import('http').Server | undefined;

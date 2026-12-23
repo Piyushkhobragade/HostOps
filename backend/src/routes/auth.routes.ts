@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { login, changePassword, forgotPassword } from '../controllers/auth.controller';
-import { verifyToken } from '../middleware/auth.middleware';
+import { verifyToken, checkSession } from '../middleware/auth.middleware';
 
 const router = Router();
 
@@ -8,7 +8,7 @@ const router = Router();
 router.post('/login', login);
 
 // POST /api/auth/change-password - Change password (requires authentication)
-router.post('/change-password', verifyToken, changePassword);
+router.post('/change-password', verifyToken, checkSession, changePassword);
 
 // POST /api/auth/forgot-password - Reset password with reset code
 router.post('/forgot-password', forgotPassword);

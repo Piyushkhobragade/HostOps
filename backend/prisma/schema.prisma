@@ -10,6 +10,7 @@ datasource db {
 model User {
   id                 String   @id @default(uuid())
   username           String   @unique
+  sessionVersion     Int      @default(0)
   passwordHash       String
   role               String   // ADMIN | STAFF | STUDENT
   mustChangePassword Boolean  @default(true)
@@ -170,7 +171,7 @@ model FeeInvoice {
   id          String    @id @default(uuid())
   residentId  String
   resident    Resident  @relation(fields: [residentId], references: [id])
-  amount      Float
+  amount      Decimal @db.Decimal(14, 2)
   dueDate     DateTime
   description String
   status      String    @default("PENDING")
@@ -185,12 +186,14 @@ model FeeInvoice {
 }
 
 model Payment {
+  requestKey String?
+  @@unique([invoiceId, requestKey])
   id         String     @id @default(uuid())
   invoiceId  String
   invoice    FeeInvoice @relation(fields: [invoiceId], references: [id])
   residentId String
   resident   Resident   @relation(fields: [residentId], references: [id])
-  amount     Float
+  amount     Decimal @db.Decimal(14, 2)
   paidAt     DateTime   @default(now())
   method     String
   reference  String?
@@ -312,4 +315,10 @@ model HostelConfig {
   category  String   @default("GENERAL")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+
+model SchedulerSlot {
+  name String @id
+  slot BigInt
 }

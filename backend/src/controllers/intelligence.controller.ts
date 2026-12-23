@@ -114,6 +114,6 @@ export const runChecks = async (_req: Request, res: Response) => {
         if (error.message?.includes('already in progress')) {
             return res.status(409).json({ error: error.message });
         }
-        res.status(500).json({ error: 'Intelligence check failed.', details: error.message });
+        res.status(500).json({ error: 'Intelligence check failed.' });
     }
 };

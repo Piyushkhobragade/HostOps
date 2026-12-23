@@ -104,7 +104,7 @@ export const getHeatmap = async (req: Request, res: Response) => {
             const costByRoom: Record<string, number> = {};
             unpaidFees.forEach(fee => {
                 const rId = fee.resident?.roomId;
-                if (rId) costByRoom[rId] = (costByRoom[rId] || 0) + fee.amount;
+                if (rId) costByRoom[rId] = (costByRoom[rId] || 0) + Number(fee.amount);
             });
 
             const maxCost = Math.max(...Object.values(costByRoom), 1);
@@ -148,7 +148,7 @@ export const getRoomProfile = async (req: Request, res: Response) => {
 
         const activeMaintenance = room.residents.flatMap(r => r.maintenanceReqs);
         const totalPendingFees = room.residents.reduce((sum, res) =>
-            sum + res.feeInvoices.reduce((s, inv) => s + inv.amount, 0), 0
+            sum + res.feeInvoices.reduce((s, inv) => s + Number(inv.amount), 0), 0
         );
 
         res.json({
@@ -164,7 +164,7 @@ export const getRoomProfile = async (req: Request, res: Response) => {
                 id: r.id,
                 fullName: r.fullName,
                 phone: r.phone,
-                pendingFees: r.feeInvoices.reduce((s, inv) => s + inv.amount, 0)
+                pendingFees: r.feeInvoices.reduce((s, inv) => s + Number(inv.amount), 0)
             })),
             activeMaintenance,
             totalPendingFees

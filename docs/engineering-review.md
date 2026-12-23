@@ -21,7 +21,8 @@ The run exercises Nginx, Express and PostgreSQL together. It does not verify an 
 ## Before a live deployment
 
 1. Reconcile stored occupancy with assigned residents before relying on counters. The code changes prevent new drift but do not rewrite existing records.
-2. Move scheduled intelligence checks out of the API or use distributed coordination. The in-memory scheduler lock is local to each replica. Run two replicas across a schedule boundary and check for duplicate events.
-3. Replace floating-point fee fields with a reviewed decimal or integer minor-unit migration. Add payment idempotency keys for retries. Serialization alone cannot identify a duplicate partial payment.
-4. Replace the local-storage session design with a reviewed session lifecycle, enforce mandatory password changes server-side and invalidate old sessions on password changes.
-5. Use immutable image references, a production storage class and tested backup restoration. Keep demo seeds out of production migrations. Test DNS, ingress and egress with a policy-enforcing network plugin. The current backend policy only allows database and DNS egress, so external AI requests need a deliberate egress design.
+2. Apply migrations before the new API starts. The numeric(14,2) conversion takes exclusive table locks. Schedule a maintenance window and review historical values first. Clients should send one UUID requestKey per payment and reuse it on retries for the same invoice. Legacy requests without a key remain non-idempotent.
+3. Existing tokens require a new login after this upgrade. Password changes increment the session version and forced password changes are checked server-side. Browser tokens still use local storage.
+4. Scheduled runs claim a database half-hour slot under a transaction-scoped advisory lock. Manual runs share the lock and skip the slot check. Attendance messages use a fixed summary to keep external calls outside the transaction. The job no longer commits partial results if a check fails.
+5. The kind test restores a logical backup into a separate database and checks the payment count and sum. Arrange encrypted off-host retention before storing real records.
+6. Use immutable image references, a production storage class and tested backup restoration. Keep demo seeds out of production migrations. Test DNS, ingress and egress with a policy-enforcing network plugin. The current backend policy only allows database and DNS egress, so external AI requests need a deliberate egress design.

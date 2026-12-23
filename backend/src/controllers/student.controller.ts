@@ -212,10 +212,10 @@ export const getStudentFees = async (req: AuthRequest, res: Response) => {
 
         const totalOwed = invoices
             .filter(i => i.status !== 'PAID')
-            .reduce((sum, i) => sum + i.amount, 0);
+            .reduce((sum, i) => sum + Number(i.amount), 0);
         const totalPaid = invoices
             .filter(i => i.status === 'PAID')
-            .reduce((sum, i) => sum + i.amount, 0);
+            .reduce((sum, i) => sum + Number(i.amount), 0);
 
         res.json({ invoices, summary: { totalOwed, totalPaid } });
     } catch (error) {

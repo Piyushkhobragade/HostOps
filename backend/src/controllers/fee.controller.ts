@@ -30,7 +30,9 @@ export const createPayment = async (req: Request, res: Response) => {
         const result = await feeService.createPayment(req.body);
         res.json(result);
     } catch (error: any) {
-        console.error('Failed to create payment:', error);
+        if (error.message === 'Payment key reused with different details') {
+            return res.status(409).json({ error: error.message });
+        }
         if (error.message === 'Invoice not found') {
             return res.status(404).json({ error: error.message });
         }

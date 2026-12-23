@@ -21,9 +21,22 @@ for i in {1..30}; do
 done
 export DATABASE_URL="${url/postgres:5432/127.0.0.1:15432}"
 (cd backend && npx prisma migrate deploy)
+k rollout restart deployment/backend
 k rollout status deployment/backend --timeout=180s
 k rollout status deployment/frontend --timeout=180s
 k port-forward svc/frontend 18080:80 &
 web_pid=$!
 curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:18080/readyz | jq -e '.db == "connected"'
 node backend/tests/kind.cjs
+
+# Restore a logical backup into a new database inside this disposable cluster.
+k exec deployment/postgres -- sh -ec '
+  export PGUSER="$POSTGRES_USER"
+  file=$(mktemp)
+  trap "rm -f $file" EXIT
+  pg_dump -Fc -f "$file" "$POSTGRES_DB"
+  createdb verify_restore
+  pg_restore --exit-on-error --single-transaction -d verify_restore "$file"
+  total=$(psql -XAt -v ON_ERROR_STOP=1 -d verify_restore -c "SELECT sum(amount) = 100 AND count(*) = 3 FROM \"Payment\"")
+  test "$total" = t
+'

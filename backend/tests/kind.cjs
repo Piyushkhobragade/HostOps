@@ -19,6 +19,12 @@ async function request(path, status, token, body, method) {
 }
 
 async function checkRecords(token) {
+    // Another connection holds the same lock as a competing pod.
+    await db.$transaction(async tx => {
+        await tx.$queryRaw`SELECT pg_try_advisory_xact_lock(4711, 30) AS acquired`;
+        await request('/api/intelligence/run', 409, token, {});
+    });
+    await request('/api/intelligence/run', 200, token, {});
     const room = await db.room.create({ data: {
         roomNumber: randomUUID(), capacity: 1, type: 'SINGLE'
     } });
@@ -46,10 +52,18 @@ async function checkRecords(token) {
     const results = await Promise.all([pay(), pay()]);
     assert.deepEqual(results.map(r => r.status).sort(), [200, 400]);
     const payments = await db.payment.findMany({ where: { invoiceId: invoice.id } });
-    assert.deepEqual(payments.map(row => row.amount), [80]);
+    assert.deepEqual(payments.map(row => row.amount.toNumber()), [80]);
+    const partial = { invoiceId: invoice.id, amount: 19.99, method: 'UPI', requestKey: randomUUID() };
+    const submit = () => request('/api/fees/payments', 200, token, partial);
+    const [first, retry] = await Promise.all([submit(), submit()]);
+    assert.equal(first.payment.id, retry.payment.id);
+    assert.equal(first.payment.amount, 19.99);
+    await request('/api/fees/payments', 409, token, { ...partial, amount: 0.01 });
+    await request('/api/fees/payments', 422, token, { ...partial, amount: 0.001 });
     await request('/api/fees/payments', 200, token, {
-        invoiceId: invoice.id, amount: 20, method: 'UPI'
+        invoiceId: invoice.id, amount: 0.01, method: 'UPI', requestKey: randomUUID()
     });
+    assert.equal(await db.payment.count({ where: { invoiceId: invoice.id } }), 3);
     assert.equal((await db.feeInvoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, 'PAID');
 }
 
@@ -76,6 +90,15 @@ async function run() {
                 }
             }
             await request('/api/residents', role === 'ADMIN' ? 200 : 403, login.token);
+            if (role === 'STUDENT') {
+                await db.user.update({ where: { id: user.id }, data: { mustChangePassword: true } });
+                await request('/api/student/dashboard', 403, login.token);
+            }
+            const newPassword = randomUUID();
+            await request('/api/auth/change-password', 200, login.token, { oldPassword: password, newPassword });
+            await request('/api/residents', 401, login.token);
+            const fresh = await request('/api/auth/login', 200, null, { username, password: newPassword });
+            assert.equal(fresh.user.mustChangePassword, false);
         } finally {
             await db.user.delete({ where: { id: user.id } });
         }

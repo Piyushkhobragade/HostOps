@@ -333,16 +333,16 @@ async function computeFinancialHealth(): Promise<FinancialHealth> {
     }),
   ]);
 
-  const totalInvoiced = allInvoices.reduce((s, i) => s + i.amount, 0);
-  const totalCollected = allPayments.reduce((s, p) => s + p.amount, 0);
+  const totalInvoiced = allInvoices.reduce((s, i) => s + Number(i.amount), 0);
+  const totalCollected = allPayments.reduce((s, p) => s + Number(p.amount), 0);
   const totalOutstanding = allInvoices
     .filter((i) => ['PENDING', 'PARTIAL'].includes(i.status))
-    .reduce((s, i) => s + i.amount, 0);
+    .reduce((s, i) => s + Number(i.amount), 0);
 
   const overdueInvoices = allInvoices.filter(
     (i) => ['PENDING', 'PARTIAL'].includes(i.status) && new Date(i.dueDate) < now
   );
-  const totalOverdue = overdueInvoices.reduce((s, i) => s + i.amount, 0);
+  const totalOverdue = overdueInvoices.reduce((s, i) => s + Number(i.amount), 0);
   const overdueCount = overdueInvoices.length;
   const pendingCount = allInvoices.filter((i) => i.status === 'PENDING').length;
   const partialCount = allInvoices.filter((i) => i.status === 'PARTIAL').length;
@@ -358,11 +358,11 @@ async function computeFinancialHealth(): Promise<FinancialHealth> {
   }
   for (const inv of allInvoices) {
     const k = monthKey(new Date(inv.issuedAt));
-    if (monthMap[k]) monthMap[k].invoiced += inv.amount;
+    if (monthMap[k]) monthMap[k].invoiced += Number(inv.amount);
   }
   for (const pay of allPayments) {
     const k = monthKey(new Date(pay.paidAt));
-    if (monthMap[k]) monthMap[k].collected += pay.amount;
+    if (monthMap[k]) monthMap[k].collected += Number(pay.amount);
   }
   const monthlyRevenue = Object.entries(monthMap).map(([month, v]) => ({ month, ...v }));
 
@@ -379,7 +379,7 @@ async function computeFinancialHealth(): Promise<FinancialHealth> {
         oldestDueMs: inv.dueDate.getTime(),
       };
     }
-    residentOverdueMap[rid].totalOverdue += inv.amount;
+    residentOverdueMap[rid].totalOverdue += Number(inv.amount);
     residentOverdueMap[rid].invoiceCount += 1;
     residentOverdueMap[rid].oldestDueMs = Math.min(residentOverdueMap[rid].oldestDueMs, inv.dueDate.getTime());
   }
@@ -581,7 +581,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   const now = new Date();
   const overdueInvoices = invoices.filter((i) => new Date(i.dueDate) < now).length;
-  const totalPendingAmount = invoices.reduce((sum, i) => sum + i.amount, 0);
+  const totalPendingAmount = invoices.reduce((sum, i) => sum + Number(i.amount), 0);
 
   const attendanceSummary = last7Days.map((day) => {
     const dayEnd = new Date(day);

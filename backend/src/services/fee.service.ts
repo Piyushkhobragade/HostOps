@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../lib/prisma';
 
 export const feeService = {
@@ -32,7 +33,7 @@ export const feeService = {
         });
     },
 
-    async createPayment(data: { invoiceId: string; amount: number; method: string; reference?: string }) {
+    async createPayment(data: { invoiceId: string; amount: number; method: string; requestKey?: string; reference?: string }) {
         return prisma.$transaction(async (tx) => {
             // Serialize balance checks for this invoice, including across API pods.
             await tx.$queryRaw`SELECT id FROM "FeeInvoice" WHERE id = ${data.invoiceId} FOR UPDATE`;
@@ -45,16 +46,30 @@ export const feeService = {
                 throw new Error('Invoice not found');
             }
 
-            const totalPaid = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
-            const remaining = invoice.amount - totalPaid;
+            const amount = new Prisma.Decimal(data.amount);
+            const prior = data.requestKey && invoice.payments.find(p => p.requestKey === data.requestKey);
+            if (prior) {
+                if (!prior.amount.equals(amount) || prior.method !== data.method ||
+                    prior.reference !== (data.reference || null)) {
+                    throw new Error('Payment key reused with different details');
+                }
+                const current = await tx.feeInvoice.findUniqueOrThrow({
+                    where: { id: invoice.id },
+                    include: { resident: { select: { id: true, fullName: true } }, payments: true }
+                });
+                return { payment: prior, invoice: current };
+            }
+            const totalPaid = invoice.payments.reduce((sum, p) => sum.plus(p.amount), new Prisma.Decimal(0));
+            const remaining = invoice.amount.minus(totalPaid);
 
-            if (data.amount > remaining) {
+            if (amount.gt(remaining)) {
                 throw new Error(`Payment amount exceeds remaining balance. Remaining: ${remaining}`);
             }
 
             const payment = await tx.payment.create({
                 data: {
                     invoiceId: data.invoiceId,
+                    requestKey: data.requestKey,
                     residentId: invoice.residentId,
                     amount: data.amount,
                     method: data.method,
@@ -62,11 +77,11 @@ export const feeService = {
                 }
             });
 
-            const newTotalPaid = totalPaid + data.amount;
+            const newTotalPaid = totalPaid.plus(amount);
             let newStatus = 'PENDING';
-            if (newTotalPaid >= invoice.amount) {
+            if (newTotalPaid.gte(invoice.amount)) {
                 newStatus = 'PAID';
-            } else if (newTotalPaid > 0) {
+            } else if (newTotalPaid.gt(0)) {
                 newStatus = 'PARTIAL';
             }
 

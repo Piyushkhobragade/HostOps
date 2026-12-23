@@ -1,3 +1,4 @@
+import prisma from '../lib/prisma';
 /**
  * Intelligence Scheduler — Phase 7B
  *
@@ -55,7 +56,7 @@ const status: SchedulerStatus = {
  * Protected by a run-lock to prevent concurrent executions if a run
  * takes longer than the cron interval (should not happen but is defensive).
  */
-async function runIntelligenceCycle(): Promise<void> {
+async function runIntelligenceCycle(manual = false): Promise<void> {
     if (isRunLocked) {
         logger.warn('[Scheduler] ⚠️  Skipping intelligence run — previous run still in progress.');
         return;
@@ -69,7 +70,28 @@ async function runIntelligenceCycle(): Promise<void> {
     logger.info(`[Scheduler] 🔄 Intelligence run #${status.totalRuns} starting...`);
 
     try {
-        const result = await runIntelligenceChecks();
+        const result = await prisma.$transaction(async tx => {
+            // The lock, scheduled slot and all effects belong to this transaction.
+            const [lock] = await tx.$queryRaw<{ acquired: boolean }[]>
+                `SELECT pg_try_advisory_xact_lock(4711, 30) AS acquired`;
+            if (!lock.acquired) {
+                if (manual) throw new Error('Intelligence run already in progress.');
+                return null;
+            }
+            if (!manual) {
+                const claimed = await tx.$executeRaw`
+                    INSERT INTO "SchedulerSlot" (name, slot)
+                    VALUES ('intelligence', floor(extract(epoch FROM now()) / 1800)::bigint)
+                    ON CONFLICT (name) DO UPDATE SET slot = EXCLUDED.slot
+                    WHERE "SchedulerSlot".slot < EXCLUDED.slot`;
+                if (!claimed) return null;
+            }
+            return runIntelligenceChecks(tx);
+        }, { timeout: 30000 });
+        if (!result) {
+            logger.info('Scheduler skipped an active or completed slot');
+            return;
+        }
         const durationMs = Date.now() - startTime;
 
         status.lastRunDurationMs = durationMs;
@@ -98,7 +120,7 @@ async function runIntelligenceCycle(): Promise<void> {
             { err: message, run: status.totalRuns, durationMs },
             `[Scheduler] ❌ Intelligence run #${status.totalRuns} failed after ${durationMs}ms: ${message}`
         );
-        // Do NOT re-throw — scheduler must survive individual run failures
+        if (manual) throw err;
     } finally {
         isRunLocked = false;
     }
@@ -166,6 +188,6 @@ export async function triggerManualRun(): Promise<{
     if (isRunLocked) {
         throw new Error('Intelligence run already in progress. Please wait and try again.');
     }
-    await runIntelligenceCycle();
+    await runIntelligenceCycle(true);
     return status.lastRunResult ?? { checksRun: [], alertsCreated: 0, eventsLogged: 0 };
 }

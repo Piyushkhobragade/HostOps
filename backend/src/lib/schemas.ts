@@ -40,14 +40,15 @@ export const updateMaintenanceSchema = z.object({
 // ─── Fee / Invoice ────────────────────────────────────────────────────────────
 export const createInvoiceSchema = z.object({
   residentId: z.string().uuid('Invalid resident ID'),
-  amount: z.number().positive('Amount must be positive'),
+  amount: z.number().positive().max(999999999999.99).multipleOf(0.01),
   dueDate: z.string().datetime({ message: 'Invalid due date (use ISO format)' }),
   description: z.string().min(3, 'Description too short'),
 });
 
 export const createPaymentSchema = z.object({
+  requestKey: z.string().uuid().optional(),
   invoiceId: z.string().uuid('Invalid invoice ID'),
-  amount: z.number().positive('Amount must be positive'),
+  amount: z.number().positive().max(999999999999.99).multipleOf(0.01),
   method: z.enum(['CASH', 'CARD', 'BANK_TRANSFER', 'UPI', 'CHEQUE']),
   reference: z.string().optional(),
 });

@@ -1,5 +1,5 @@
-import prisma from '../../lib/prisma';
-import { generate } from './gemini';
+import { Prisma } from '@prisma/client';
+
 
 /**
  * Intelligence Service
@@ -10,7 +10,7 @@ import { generate } from './gemini';
  * Produces:
  * - OperationalEvent records (timeline feed)
  * - Alert records (risk monitor)
- * - AI-generated descriptions + recommendations
+ * - Rule-based descriptions + recommendations
  *
  * Design: Simple rule-based triggers + AI narrative generation.
  * Faculty-friendly: the AI explains WHY something is an alert,
@@ -36,7 +36,7 @@ function today(): Date {
     return d;
 }
 
-async function createAlertIfNew(data: {
+async function createAlertIfNew(prisma: Prisma.TransactionClient, data: {
     type: string;
     severity: string;
     title: string;
@@ -64,7 +64,7 @@ async function createAlertIfNew(data: {
     });
 }
 
-async function logEvent(data: {
+async function logEvent(prisma: Prisma.TransactionClient, data: {
     type: string;
     entityType: string;
     entityId: string;
@@ -87,7 +87,7 @@ async function logEvent(data: {
 /**
  * Check 1: Attendance anomaly detection
  */
-async function checkAttendance(): Promise<void> {
+async function checkAttendance(prisma: Prisma.TransactionClient): Promise<void> {
     const todayDate = today();
     const logs = await prisma.attendanceLog.findMany({
         where: { date: { gte: todayDate } }
@@ -99,13 +99,9 @@ async function checkAttendance(): Promise<void> {
     const rate = Math.round((presentCount / logs.length) * 100);
 
     if (rate < THRESHOLDS.ATTENDANCE_CRITICAL) {
-        const aiDesc = await generate(
-            `Hostel attendance today: ${presentCount} present out of ${logs.length} residents (${rate}%). Generate a 2-sentence alert description explaining the risk and recommended action for the warden.`,
-            'You are a hostel management AI. Be concise and professional.',
-            { temperature: 0.3 }
-        ).catch(() => `Only ${rate}% attendance recorded today. ${logs.length - presentCount} residents unaccounted for.`);
+        const aiDesc = `Only ${rate}% attendance recorded today. ${logs.length - presentCount} residents unaccounted for.`;
 
-        await createAlertIfNew({
+        await createAlertIfNew(prisma, {
             type: 'ATTENDANCE_CRITICAL',
             severity: 'CRITICAL',
             title: `Critical Attendance: ${rate}% present`,
@@ -115,7 +111,7 @@ async function checkAttendance(): Promise<void> {
             evidence: { rate, present: presentCount, total: logs.length }
         });
 
-        await logEvent({
+        await logEvent(prisma, {
             type: 'ATTENDANCE_ANOMALY',
             entityType: 'HOSTEL',
             entityId: 'global',
@@ -124,7 +120,7 @@ async function checkAttendance(): Promise<void> {
             severity: 'CRITICAL',
         });
     } else if (rate < THRESHOLDS.ATTENDANCE_LOW) {
-        await createAlertIfNew({
+        await createAlertIfNew(prisma, {
             type: 'ATTENDANCE_LOW',
             severity: 'HIGH',
             title: `Low Attendance: ${rate}%`,
@@ -139,7 +135,7 @@ async function checkAttendance(): Promise<void> {
 /**
  * Check 2: Fee overdue detection
  */
-async function checkFees(): Promise<void> {
+async function checkFees(prisma: Prisma.TransactionClient): Promise<void> {
     const now = new Date();
     const overdueInvoices = await prisma.feeInvoice.findMany({
         where: { status: { in: ['PENDING', 'OVERDUE'] }, dueDate: { lt: now } },
@@ -148,7 +144,7 @@ async function checkFees(): Promise<void> {
 
     if (overdueInvoices.length === 0) return;
 
-    const totalAmount = overdueInvoices.reduce((s, i) => s + i.amount, 0);
+    const totalAmount = overdueInvoices.reduce((s, i) => s + Number(i.amount), 0);
 
     // Update overdue status
     await prisma.feeInvoice.updateMany({
@@ -158,7 +154,7 @@ async function checkFees(): Promise<void> {
 
     const severity = totalAmount > THRESHOLDS.OVERDUE_AMOUNT ? 'HIGH' : 'MEDIUM';
 
-    await createAlertIfNew({
+    await createAlertIfNew(prisma, {
         type: 'FEES_OVERDUE',
         severity,
         title: `${overdueInvoices.length} Overdue Invoices — ₹${totalAmount.toLocaleString('en-IN')}`,
@@ -168,11 +164,11 @@ async function checkFees(): Promise<void> {
         evidence: {
             count: overdueInvoices.length,
             totalAmount,
-            topDefaulters: overdueInvoices.slice(0, 5).map(i => ({ name: i.resident.fullName, amount: i.amount }))
+            topDefaulters: overdueInvoices.slice(0, 5).map(i => ({ name: i.resident.fullName, amount: Number(i.amount) }))
         }
     });
 
-    await logEvent({
+    await logEvent(prisma, {
         type: 'FEES_OVERDUE',
         entityType: 'FINANCE',
         entityId: 'global',
@@ -184,7 +180,7 @@ async function checkFees(): Promise<void> {
 /**
  * Check 3: Maintenance backlog detection
  */
-async function checkMaintenance(): Promise<void> {
+async function checkMaintenance(prisma: Prisma.TransactionClient): Promise<void> {
     const [openCount, urgentRequests] = await Promise.all([
         prisma.maintenanceRequest.count({
             where: { status: { in: ['OPEN', 'IN_PROGRESS'] } }
@@ -196,7 +192,7 @@ async function checkMaintenance(): Promise<void> {
     ]);
 
     if (urgentRequests.length >= THRESHOLDS.URGENT_MAINTENANCE) {
-        await createAlertIfNew({
+        await createAlertIfNew(prisma, {
             type: 'MAINTENANCE_URGENT_BACKLOG',
             severity: 'HIGH',
             title: `${urgentRequests.length} Urgent Maintenance Requests Pending`,
@@ -206,7 +202,7 @@ async function checkMaintenance(): Promise<void> {
             evidence: { urgentCount: urgentRequests.length, requests: urgentRequests.map(r => ({ category: r.category, desc: r.description.slice(0, 50) })) }
         });
     } else if (openCount >= THRESHOLDS.OPEN_MAINTENANCE) {
-        await createAlertIfNew({
+        await createAlertIfNew(prisma, {
             type: 'MAINTENANCE_BACKLOG',
             severity: 'MEDIUM',
             title: `Maintenance Backlog: ${openCount} Open Requests`,
@@ -218,7 +214,7 @@ async function checkMaintenance(): Promise<void> {
     }
 
     if (openCount > 0) {
-        await logEvent({
+        await logEvent(prisma, {
             type: 'MAINTENANCE_STATUS',
             entityType: 'MAINTENANCE',
             entityId: 'global',
@@ -231,7 +227,7 @@ async function checkMaintenance(): Promise<void> {
 /**
  * Check 4: After-hours visitor detection
  */
-async function checkVisitors(): Promise<void> {
+async function checkVisitors(prisma: Prisma.TransactionClient): Promise<void> {
     const now = new Date();
     const hour = now.getHours();
 
@@ -245,7 +241,7 @@ async function checkVisitors(): Promise<void> {
 
     if (activeVisitors.length === 0) return;
 
-    await createAlertIfNew({
+    await createAlertIfNew(prisma, {
         type: 'VISITOR_AFTER_HOURS',
         severity: 'MEDIUM',
         title: `${activeVisitors.length} Visitor(s) on Premises After Hours`,
@@ -255,7 +251,7 @@ async function checkVisitors(): Promise<void> {
         evidence: { count: activeVisitors.length, visitors: activeVisitors.map(v => v.id) }
     });
 
-    await logEvent({
+    await logEvent(prisma, {
         type: 'VISITOR_AFTER_HOURS',
         entityType: 'SECURITY',
         entityId: 'global',
@@ -266,7 +262,7 @@ async function checkVisitors(): Promise<void> {
 
 // ─── OCCUPANCY SNAPSHOT ───────────────────────────────────────────────────────
 
-async function snapshotOccupancy(): Promise<void> {
+async function snapshotOccupancy(prisma: Prisma.TransactionClient): Promise<void> {
     const [totalBeds, occupiedBeds] = await Promise.all([
         prisma.room.aggregate({ _sum: { capacity: true } }),
         prisma.room.aggregate({ _sum: { currentOccupancy: true } }),
@@ -286,7 +282,7 @@ async function snapshotOccupancy(): Promise<void> {
 /**
  * Run all intelligence checks. Called on-demand via /api/intelligence/run.
  */
-export async function runIntelligenceChecks(): Promise<{
+export async function runIntelligenceChecks(prisma: Prisma.TransactionClient): Promise<{
     checksRun: string[];
     alertsCreated: number;
     eventsLogged: number;
@@ -296,12 +292,12 @@ export async function runIntelligenceChecks(): Promise<{
         events: await prisma.operationalEvent.count(),
     };
 
-    await Promise.allSettled([
-        checkAttendance(),
-        checkFees(),
-        checkMaintenance(),
-        checkVisitors(),
-        snapshotOccupancy(),
+    await Promise.all([
+        checkAttendance(prisma),
+        checkFees(prisma),
+        checkMaintenance(prisma),
+        checkVisitors(prisma),
+        snapshotOccupancy(prisma),
     ]);
 
     const after = {
