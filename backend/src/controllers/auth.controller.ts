@@ -19,7 +19,7 @@ export const login = async (req: Request, res: Response) => {
         const { username, password } = req.body;
 
         // Validate input
-        if (!username || !password) {
+        if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
             return res.status(400).json({ error: 'Username and password are required' });
         }
 
@@ -87,7 +87,7 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
         const { oldPassword, newPassword } = req.body;
 
         // Validate input
-        if (!oldPassword || !newPassword) {
+        if (typeof oldPassword !== 'string' || typeof newPassword !== 'string' || !oldPassword || !newPassword) {
             return res.status(400).json({
                 message: 'Old password and new password are required'
             });
@@ -148,7 +148,7 @@ export const forgotPassword = async (req: Request, res: Response) => {
         const { username, resetCode, newPassword } = req.body;
 
         // Validate input
-        if (!username || !resetCode || !newPassword) {
+        if (typeof username !== 'string' || typeof resetCode !== 'string' || typeof newPassword !== 'string' || !username || !resetCode || !newPassword) {
             return res.status(400).json({
                 message: 'Username, reset code, and new password are required'
             });
@@ -162,7 +162,10 @@ export const forgotPassword = async (req: Request, res: Response) => {
         }
 
         // Verify reset code against environment variable
-        const masterCode = process.env.RESET_MASTER_CODE || 'HOSTEL2024';
+        const masterCode = process.env.RESET_MASTER_CODE;
+        if (env.NODE_ENV === 'production' || !masterCode) {
+            return res.status(403).json({ message: 'Password reset is disabled. Contact an administrator.' });
+        }
         if (resetCode !== masterCode) {
             return res.status(401).json({
                 message: 'Invalid reset code'
