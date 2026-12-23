@@ -56,6 +56,7 @@ export const residentService = {
 
     async updateResident(id: string, data: { fullName?: string; email?: string; phone?: string; status?: string; roomId?: string | null }) {
         return await prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Resident" WHERE id = ${id} FOR UPDATE`;
             const currentResident = await tx.resident.findUnique({ where: { id } });
             if (!currentResident) throw new Error('Resident not found');
 
@@ -73,7 +74,7 @@ export const residentService = {
             });
 
             // Handle room occupancy changes if room assignment changed
-            if (oldRoomId !== data.roomId) {
+            if (data.roomId !== undefined && oldRoomId !== data.roomId) {
                 if (oldRoomId) {
                     await tx.room.update({
                         where: { id: oldRoomId },
@@ -81,10 +82,7 @@ export const residentService = {
                     });
                 }
                 if (data.roomId) {
-                    await tx.room.update({
-                        where: { id: data.roomId },
-                        data: { currentOccupancy: { increment: 1 } },
-                    });
+                    await roomRepository.incrementOccupancy(tx, data.roomId);
                 }
             }
 
@@ -94,6 +92,7 @@ export const residentService = {
 
     async deleteResident(id: string) {
         return await prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Resident" WHERE id = ${id} FOR UPDATE`;
             const resident = await tx.resident.findUnique({ where: { id } });
 
             if (resident?.roomId) {

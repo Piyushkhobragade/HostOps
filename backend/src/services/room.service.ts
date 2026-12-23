@@ -22,9 +22,10 @@ export const roomService = {
     },
 
     async updateRoom(id: string, data: { roomNumber?: string, capacity?: number, type?: string, status?: string }) {
-        return await prisma.room.update({
-            where: { id },
-            data,
+        return prisma.$transaction(async (tx) => {
+            const room = await tx.room.update({ where: { id }, data });
+            if (room.currentOccupancy > room.capacity) throw new Error('Capacity below occupancy');
+            return room;
         });
     },
 

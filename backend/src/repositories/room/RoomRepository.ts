@@ -12,7 +12,7 @@ export class RoomRepository {
         tx: Prisma.TransactionClient,
         roomId: string
     ): Promise<Room> {
-        return tx.room.update({
+        const room = await tx.room.update({
             where: { id: roomId },
             data: {
                 currentOccupancy: {
@@ -20,6 +20,9 @@ export class RoomRepository {
                 },
             },
         });
+        // The update holds the row lock until the caller commits or rolls back.
+        if (room.currentOccupancy > room.capacity) throw new Error('Room is at full capacity');
+        return room;
     }
 
     async decrementOccupancy(

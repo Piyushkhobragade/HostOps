@@ -7,7 +7,7 @@ export const createDraft = async (req: Request, res: Response) => {
         res.status(201).json(draft);
     } catch (error: any) {
         console.error("CREATE DRAFT ERROR:", error);
-        res.status(500).json({ error: error.message || 'Failed to create draft' });
+        res.status(500).json({ error: 'Failed to create draft' });
     }
 };
 
@@ -22,7 +22,7 @@ export const updateDraft = async (req: Request, res: Response) => {
         if (error.message.includes('not found') || error.message.includes('already completed')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message || 'Failed to update draft' });
+        res.status(500).json({ error: 'Failed to update draft' });
     }
 };
 
@@ -32,7 +32,7 @@ export const getDrafts = async (req: Request, res: Response) => {
         res.json(drafts);
     } catch (error: any) {
         console.error("GET DRAFTS ERROR:", error);
-        res.status(500).json({ error: error.message || 'Failed to fetch drafts' });
+        res.status(500).json({ error: 'Failed to fetch drafts' });
     }
 };
 
@@ -62,7 +62,7 @@ export const completeAdmission = async (req: Request, res: Response) => {
         if (error.message && error.message.includes('already registered')) {
             return res.status(409).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message || 'Failed to complete admission' });
+        res.status(500).json({ error: 'Failed to complete admission' });
     }
 };
 
@@ -75,7 +75,7 @@ export const processBulkAdmission = async (req: Request, res: Response) => {
         res.json(results);
     } catch (error: any) {
         console.error("BULK ADMISSION ERROR:", error);
-        res.status(500).json({ error: error.message || 'Failed to process bulk admission' });
+        res.status(500).json({ error: 'Failed to process bulk admission' });
     }
 };
 
@@ -95,6 +95,6 @@ export const uploadDocument = async (req: Request, res: Response) => {
         res.json({ s3Key, fileUrl, originalName: file.originalname });
     } catch (error: any) {
         console.error("UPLOAD DOCUMENT ERROR:", error);
-        res.status(500).json({ error: error.message || 'Failed to upload document' });
+        res.status(500).json({ error: 'Failed to upload document' });
     }
 };

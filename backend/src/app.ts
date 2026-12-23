@@ -39,7 +39,7 @@ const PORT = env.PORT;
 app.use(helmet());
 app.use(pinoHttp({ 
     logger,
-    redact: ["req.headers.authorization", "req.headers.cookie", "res.headers[\u0027set-cookie\u0027]"],
+    redact: ["req.headers.authorization", "req.headers.cookie", "res.headers['set-cookie']"],
     genReqId: function (req, res) {
         const id = crypto.randomUUID();
         res.setHeader('X-Request-Id', id);

@@ -20,6 +20,9 @@ export const createResident = async (req: Request, res: Response) => {
         const resident = await residentService.createResident(req.body);
         res.json(resident);
     } catch (error) {
+        if (error instanceof Error && error.message === 'Room is at full capacity') {
+            return res.status(409).json({ error: error.message });
+        }
         console.error(error);
         res.status(500).json({ error: 'Failed to create resident' });
     }
@@ -31,6 +34,9 @@ export const updateResident = async (req: Request, res: Response) => {
         const resident = await residentService.updateResident(id, req.body);
         res.json(resident);
     } catch (error: any) {
+        if (error instanceof Error && error.message === 'Room is at full capacity') {
+            return res.status(409).json({ error: error.message });
+        }
         console.error(error);
         if (error.message === 'Resident not found') {
             return res.status(404).json({ error: error.message });

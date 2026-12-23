@@ -41,7 +41,7 @@ router.get('/metrics', async (req: Request, res: Response) => {
  * GET /health/ai
  *
  * Composite AI subsystem health check.
- * Returns live status for: PostgreSQL, Ollama, Intelligence Scheduler.
+ * Returns live status for: PostgreSQL, Gemini, Intelligence Scheduler.
  * Never throws — all checks are isolated. Always returns 200 with a status object.
  */
 router.get('/health/ai', async (_req: Request, res: Response) => {
@@ -65,7 +65,7 @@ router.get('/health/ai', async (_req: Request, res: Response) => {
     components: {
       database: db,
       ai: aiState,
-      scheduler,
+      scheduler: { running: scheduler.running },
     },
   });
 });

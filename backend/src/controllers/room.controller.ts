@@ -25,6 +25,9 @@ export const updateRoom = async (req: Request, res: Response) => {
         const room = await roomService.updateRoom(id, req.body);
         res.json(room);
     } catch (error) {
+        if (error instanceof Error && error.message === 'Capacity below occupancy') {
+            return res.status(409).json({ error: error.message });
+        }
         res.status(500).json({ error: 'Failed to update room' });
     }
 };

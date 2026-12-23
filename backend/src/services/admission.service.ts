@@ -1,3 +1,4 @@
+import { roomRepository } from '../repositories/room';
 import prisma from '../lib/prisma';
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
@@ -105,10 +106,7 @@ export const admissionService = {
             });
 
             // 4. Update Room Occupancy
-            await tx.room.update({
-                where: { id: roomId },
-                data: { currentOccupancy: { increment: 1 } }
-            });
+            await roomRepository.incrementOccupancy(tx, roomId);
 
             // 5. Generate Fee Invoice
             if (payload.feeAmount && payload.feeDescription) {

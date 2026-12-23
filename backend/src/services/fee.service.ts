@@ -33,23 +33,25 @@ export const feeService = {
     },
 
     async createPayment(data: { invoiceId: string; amount: number; method: string; reference?: string }) {
-        const invoice = await prisma.feeInvoice.findUnique({
-            where: { id: data.invoiceId },
-            include: { payments: true }
-        });
+        return prisma.$transaction(async (tx) => {
+            // Serialize balance checks for this invoice, including across API pods.
+            await tx.$queryRaw`SELECT id FROM "FeeInvoice" WHERE id = ${data.invoiceId} FOR UPDATE`;
+            const invoice = await tx.feeInvoice.findUnique({
+                where: { id: data.invoiceId },
+                include: { payments: true }
+            });
 
-        if (!invoice) {
-            throw new Error('Invoice not found');
-        }
+            if (!invoice) {
+                throw new Error('Invoice not found');
+            }
 
-        const totalPaid = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
-        const remaining = invoice.amount - totalPaid;
+            const totalPaid = invoice.payments.reduce((sum, p) => sum + p.amount, 0);
+            const remaining = invoice.amount - totalPaid;
 
-        if (data.amount > remaining) {
-            throw new Error(`Payment amount exceeds remaining balance. Remaining: ${remaining}`);
-        }
+            if (data.amount > remaining) {
+                throw new Error(`Payment amount exceeds remaining balance. Remaining: ${remaining}`);
+            }
 
-        return await prisma.$transaction(async (tx) => {
             const payment = await tx.payment.create({
                 data: {
                     invoiceId: data.invoiceId,

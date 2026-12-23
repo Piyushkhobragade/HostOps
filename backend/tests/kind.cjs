@@ -5,9 +5,9 @@ const bcrypt = require('bcryptjs');
 const { randomUUID } = require('node:crypto');
 const db = new PrismaClient();
 
-async function request(path, status, token, body) {
+async function request(path, status, token, body, method) {
     const response = await fetch('http://127.0.0.1:18080' + path, {
-        method: body ? 'POST' : 'GET',
+        method: method ?? (body ? 'POST' : 'GET'),
         headers: {
             'Content-Type': 'application/json',
             ...(token && { Authorization: 'Bearer ' + token })
@@ -16,6 +16,41 @@ async function request(path, status, token, body) {
     });
     assert.equal(response.status, status, path + ' returned ' + response.status);
     return response.json();
+}
+
+async function checkRecords(token) {
+    const room = await db.room.create({ data: {
+        roomNumber: randomUUID(), capacity: 1, type: 'SINGLE'
+    } });
+    const resident = await request('/api/residents', 200, token, {
+        fullName: 'Test Resident', email: randomUUID() + '@example.org',
+        phone: '0000000000', roomId: room.id
+    });
+    await request('/api/residents/' + resident.id, 200, token, { fullName: 'Updated Name' }, 'PUT');
+    await request('/api/residents', 409, token, {
+        fullName: 'Second Resident', email: randomUUID() + '@example.org',
+        phone: '0000000001', roomId: room.id
+    });
+    const stored = await db.room.findUniqueOrThrow({ where: { id: room.id } });
+    assert.equal(stored.currentOccupancy, 1);
+    assert.equal(await db.resident.count({ where: { roomId: room.id } }), 1);
+
+    const invoice = await db.feeInvoice.create({ data: {
+        residentId: resident.id, amount: 100, description: 'CI fixture', dueDate: new Date()
+    } });
+    const pay = () => fetch('http://127.0.0.1:18080/api/fees/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: JSON.stringify({ invoiceId: invoice.id, amount: 80, method: 'UPI' })
+    });
+    const results = await Promise.all([pay(), pay()]);
+    assert.deepEqual(results.map(r => r.status).sort(), [200, 400]);
+    const payments = await db.payment.findMany({ where: { invoiceId: invoice.id } });
+    assert.deepEqual(payments.map(row => row.amount), [80]);
+    await request('/api/fees/payments', 200, token, {
+        invoiceId: invoice.id, amount: 20, method: 'UPI'
+    });
+    assert.equal((await db.feeInvoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, 'PAID');
 }
 
 async function run() {
@@ -34,6 +69,12 @@ async function run() {
             assert.equal(login.user.role, role);
             assert.ok(login.token);
             assert.equal(login.user.passwordHash, undefined);
+            if (role === 'ADMIN') await checkRecords(login.token);
+            if (role === 'STUDENT') {
+                for (const path of ['/api/summary', '/api/dashboard', '/api/dashboard/intelligence']) {
+                    await request(path, 403, login.token);
+                }
+            }
             await request('/api/residents', role === 'ADMIN' ? 200 : 403, login.token);
         } finally {
             await db.user.delete({ where: { id: user.id } });

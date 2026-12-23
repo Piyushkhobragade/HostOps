@@ -45,3 +45,5 @@ For a fresh installation, create the smart-hostel namespace and provision an Opa
 For existing installations, back up the database and migrate credentials before upgrading. A Helm upgrade can delete the formerly chart-owned Secret. Arrange external provisioning and verify the Secret after upgrade. Rotate any previously committed credentials in PostgreSQL itself and replace the JWT signing secret. Existing sessions will expire.
 
 Run backend tests with `cd backend && npm ci && npx prisma generate && npm run build && npm test`. CI also renders both Kubernetes configurations.
+
+See the [engineering review](docs/engineering-review.md) for the Kubernetes acceptance test, transaction guarantees and remaining limitations.
