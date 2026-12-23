@@ -31,14 +31,8 @@ config:
   logLevel: info
   geminiModel: gemini-2.5-flash
 
-secrets:
-  databaseUrl: "postgresql://smarthostel:smarthostel_secret@postgres:5432/smarthosteldb"
-  jwtSecret: "change-me-in-production-min-32-chars"
-  geminiApiKey: ""
-
 postgres:
   user: smarthostel
-  password: smarthostel_secret
   database: smarthosteldb
   storageSize: 1Gi
 

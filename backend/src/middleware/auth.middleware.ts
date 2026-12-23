@@ -45,11 +45,11 @@ export const verifyToken = (req: AuthRequest, res: Response, next: NextFunction)
         next();
 
     } catch (error) {
-        if (error instanceof jwt.JsonWebTokenError) {
-            return res.status(401).json({ error: 'Invalid token' });
-        }
         if (error instanceof jwt.TokenExpiredError) {
             return res.status(401).json({ error: 'Token expired' });
+        }
+        if (error instanceof jwt.JsonWebTokenError) {
+            return res.status(401).json({ error: 'Invalid token' });
         }
         return res.status(500).json({ error: 'Failed to authenticate token' });
     }

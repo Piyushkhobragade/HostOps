@@ -7,6 +7,8 @@ metadata:
 
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
 
   selector:
     matchLabels:
@@ -31,7 +33,10 @@ spec:
               value: smarthostel
 
             - name: POSTGRES_PASSWORD
-              value: smarthostel_secret
+              valueFrom:
+                secretKeyRef:
+                  name: smart-hostel-secret
+                  key: POSTGRES_PASSWORD
 
             - name: POSTGRES_DB
               value: smarthosteldb

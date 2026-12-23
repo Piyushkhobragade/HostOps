@@ -16,7 +16,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
  */
 export const login = async (req: Request, res: Response) => {
     try {
-        const { username, password } = req.body;
+        const { username, password } = req.body ?? {};
 
         // Validate input
         if (typeof username !== 'string' || typeof password !== 'string' || !username || !password) {
@@ -84,7 +84,7 @@ export const login = async (req: Request, res: Response) => {
 export const changePassword = async (req: AuthRequest, res: Response) => {
     try {
         const userId = req.user?.id; // From JWT middleware
-        const { oldPassword, newPassword } = req.body;
+        const { oldPassword, newPassword } = req.body ?? {};
 
         // Validate input
         if (typeof oldPassword !== 'string' || typeof newPassword !== 'string' || !oldPassword || !newPassword) {
@@ -145,7 +145,7 @@ export const changePassword = async (req: AuthRequest, res: Response) => {
  */
 export const forgotPassword = async (req: Request, res: Response) => {
     try {
-        const { username, resetCode, newPassword } = req.body;
+        const { username, resetCode, newPassword } = req.body ?? {};
 
         // Validate input
         if (typeof username !== 'string' || typeof resetCode !== 'string' || typeof newPassword !== 'string' || !username || !resetCode || !newPassword) {

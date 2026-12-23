@@ -11,7 +11,7 @@ export function prometheusMiddleware(
   res.on("finish", () => {
     const labels = {
       method: req.method,
-      route: req.route?.path || req.path,
+      route: req.route?.path || "unmatched",
       status: String(res.statusCode),
     };
 

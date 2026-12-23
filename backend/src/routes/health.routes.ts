@@ -1,24 +1,11 @@
 import { Router, Request, Response } from 'express';
 import prisma from '../lib/prisma';
-import client from 'prom-client';
+import { register } from '../monitoring/prometheus';
 import { env } from '../config/env';
 import { isHealthy as aiHealth } from '../services/ai/gemini';
 import { getSchedulerStatus } from '../services/scheduler';
 
 const router = Router();
-
-// Create a Registry which registers the metrics
-const register = new client.Registry();
-client.collectDefaultMetrics({ register });
-
-// Histogram for HTTP request durations
-export const httpRequestDurationMicroseconds = new client.Histogram({
-  name: 'http_request_duration_seconds',
-  help: 'Duration of HTTP requests in seconds',
-  labelNames: ['method', 'route', 'status_code'],
-  buckets: [0.1, 0.3, 0.5, 0.7, 1, 3, 5, 7, 10]
-});
-register.registerMetric(httpRequestDurationMicroseconds);
 
 // Liveness probe (Kubernetes /healthz)
 router.get('/healthz', (req: Request, res: Response) => {

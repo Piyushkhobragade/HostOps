@@ -1,5 +1,4 @@
 import express from 'express';
-import { register } from "./monitoring/prometheus";
 import { prometheusMiddleware } from "./middleware/prometheus.middleware";
 import cors from 'cors';
 import prisma from './lib/prisma';
@@ -52,10 +51,6 @@ app.use(express.json());
 // Health and Metrics endpoints
 app.use("/", healthRoutes);
 
-app.get("/metrics", async (_req, res) => {
-    res.set("Content-Type", register.contentType);
-    res.end(await register.metrics());
-});
 
 app.get("/", (_req, res) => {
     res.send("Smart Hostel API is running");

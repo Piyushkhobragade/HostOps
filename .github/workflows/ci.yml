@@ -41,6 +41,15 @@ jobs:
       - name: Build
         run: npm run build
 
+      - run: npm test
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: kubectl kustomize k8s > /dev/null
+      - run: helm lint helm/hostops && helm template hostops helm/hostops > /dev/null
+
   frontend:
     name: Frontend — Lint / Typecheck / Build
     runs-on: ubuntu-latest
