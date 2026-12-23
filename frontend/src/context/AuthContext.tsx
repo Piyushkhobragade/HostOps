@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
             if (storedToken && storedUser) {
                 try {
-                    // Verify token is still valid by making a test request
+                    // Restore the UI session. The API verifies each authenticated request.
                     setToken(storedToken);
                     setUser(JSON.parse(storedUser));
                 } catch (error) {

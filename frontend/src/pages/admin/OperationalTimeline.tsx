@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { timelineAPI } from '../../services/api';
+import api, { timelineAPI } from '../../services/api';
 import { Activity, AlertTriangle, Info, Clock, CheckCircle, ShieldAlert, Zap } from 'lucide-react';
 
 /**
@@ -73,10 +73,7 @@ export default function OperationalTimeline() {
     const handleRunIntelligence = async () => {
         try {
             setTriggering(true);
-            await fetch('http://localhost:3000/api/intelligence/run', {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
-            });
+            await api.post('/intelligence/run');
             await fetchData();
         } catch (error) {
             console.error('Failed to run intelligence checks', error);

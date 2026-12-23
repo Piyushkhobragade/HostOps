@@ -46,4 +46,4 @@ For existing installations, back up the database and migrate credentials before 
 
 Run backend tests with `cd backend && npm ci && npx prisma generate && npm run build && npm test`. CI also renders both Kubernetes configurations.
 
-See the [engineering review](docs/engineering-review.md) for the Kubernetes acceptance test, transaction guarantees and remaining limitations.
+For AWS plans, set allowed_ssh_cidr to the administrator's IPv4 address with a /32 prefix. The instance requires IMDSv2. No Terraform apply runs in CI.

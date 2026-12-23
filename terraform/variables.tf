@@ -42,5 +42,8 @@ variable "key_name" {
 variable "allowed_ssh_cidr" {
   description = "CIDR allowed to SSH into the EC2 host (restrict to your IP)"
   type        = string
-  default     = "0.0.0.0/0"
+  validation {
+    condition     = can(cidrnetmask(var.allowed_ssh_cidr)) && can(regex("/32$", var.allowed_ssh_cidr))
+    error_message = "Set allowed_ssh_cidr to the administrator's IPv4 address with a /32 prefix."
+  }
 }

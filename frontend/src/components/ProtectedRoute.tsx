@@ -35,8 +35,8 @@ export default function ProtectedRoute({ children, allowedRoles }: ProtectedRout
 
     // Check role-based access if allowedRoles is specified
     if (allowedRoles && allowedRoles.length > 0) {
-        const userRole = user?.role || 'ADMIN';
-        if (!allowedRoles.includes(userRole)) {
+        const userRole = user?.role;
+        if (!userRole || !allowedRoles.includes(userRole)) {
             return <AccessDenied />;
         }
     }

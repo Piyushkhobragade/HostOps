@@ -4,6 +4,7 @@ import Button from './Button';
 import Modal from './Modal';
 import { useToast } from '../context/ToastContext';
 import axios from 'axios';
+import { API_BASE_URL } from '../config/constants';
 
 interface ChangePasswordModalProps {
     isOpen: boolean;
@@ -38,7 +39,7 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
         try {
             const token = localStorage.getItem('token');
             await axios.post(
-                'http://localhost:3001/api/auth/change-password',
+                `${API_BASE_URL}/auth/change-password`,
                 { oldPassword: formData.oldPassword, newPassword: formData.newPassword },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
